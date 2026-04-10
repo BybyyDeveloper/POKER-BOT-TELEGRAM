@@ -31,7 +31,13 @@ import { parseCard } from "../game/deck.js";
 import type { ComboType } from "../config/rules.js";
 
 const BOT_USERNAME = (process.env["BOT_USERNAME"] ?? "pokerbot").replace(/^@/, "");
-const OWNER_ID = Number(process.env["OWNER_ID"] ?? "0");
+
+function getOwnerId(): number {
+  const fromOwner = process.env["OWNER_ID"];
+  if (fromOwner) return Number(fromOwner);
+  const fromOwnerIds = process.env["BOT_OWNER_IDS"]?.split(",")[0]?.trim();
+  return fromOwnerIds ? Number(fromOwnerIds) : 0;
+}
 
 const pendingBroadcast = new Map<number, boolean>();
 const cardSelection = new Map<string, string[]>();
@@ -661,7 +667,7 @@ async function handleLeaderboard(ctx: BotContext) {
 }
 
 async function handleOwnerBroadcast(ctx: BotContext, telegramId: number) {
-  if (telegramId !== OWNER_ID) return ctx.answerCbQuery("❌ Bukan owner!", { show_alert: true });
+  if (telegramId !== getOwnerId()) return ctx.answerCbQuery("❌ Bukan owner!", { show_alert: true });
 
   pendingBroadcast.set(telegramId, true);
   await ctx.editMessageText(
@@ -671,7 +677,7 @@ async function handleOwnerBroadcast(ctx: BotContext, telegramId: number) {
 }
 
 async function handleOwnerStats(ctx: BotContext, telegramId: number) {
-  if (telegramId !== OWNER_ID) return;
+  if (telegramId !== getOwnerId()) return;
   const stats = await getBotStats();
   await ctx.editMessageText(
     `📊 *Statistik Bot*\n\n` +
@@ -684,7 +690,7 @@ async function handleOwnerStats(ctx: BotContext, telegramId: number) {
 }
 
 async function handleOwnerGroups(ctx: BotContext, telegramId: number) {
-  if (telegramId !== OWNER_ID) return;
+  if (telegramId !== getOwnerId()) return;
   const groups = await getAllGroups();
 
   if (groups.length === 0) {
@@ -703,7 +709,7 @@ async function handleOwnerGroups(ctx: BotContext, telegramId: number) {
 }
 
 async function handleOwnerPrivates(ctx: BotContext, telegramId: number) {
-  if (telegramId !== OWNER_ID) return;
+  if (telegramId !== getOwnerId()) return;
   const privates = await getAllPrivateChats();
 
   if (privates.length === 0) {
@@ -755,7 +761,7 @@ async function handleToggleCards(ctx: BotContext, roomId: number, telegramId: nu
 }
 
 async function handleOwnerPromosi(ctx: BotContext, telegramId: number) {
-  if (telegramId !== OWNER_ID) {
+  if (telegramId !== getOwnerId()) {
     await ctx.answerCbQuery("❌ Bukan owner!", { show_alert: true }).catch(() => {});
     return;
   }
@@ -818,7 +824,7 @@ async function handleOwnerPromosi(ctx: BotContext, telegramId: number) {
 }
 
 async function handleOwnerTournament(ctx: BotContext, telegramId: number) {
-  if (telegramId !== OWNER_ID) {
+  if (telegramId !== getOwnerId()) {
     await ctx.answerCbQuery("❌ Bukan owner!", { show_alert: true }).catch(() => {});
     return;
   }
@@ -847,7 +853,7 @@ async function handleOwnerTournament(ctx: BotContext, telegramId: number) {
 }
 
 async function handleTournamentStart(ctx: BotContext, telegramId: number) {
-  if (telegramId !== OWNER_ID) {
+  if (telegramId !== getOwnerId()) {
     await ctx.answerCbQuery("❌ Bukan owner!", { show_alert: true }).catch(() => {});
     return;
   }
@@ -892,7 +898,7 @@ async function handleTournamentStart(ctx: BotContext, telegramId: number) {
 }
 
 async function handleTournamentEnd(ctx: BotContext, telegramId: number) {
-  if (telegramId !== OWNER_ID) {
+  if (telegramId !== getOwnerId()) {
     await ctx.answerCbQuery("❌ Bukan owner!", { show_alert: true }).catch(() => {});
     return;
   }

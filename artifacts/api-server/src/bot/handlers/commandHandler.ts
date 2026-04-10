@@ -20,10 +20,16 @@ import { roomWaitingKeyboard } from "../keyboards/roomKeyboard.js";
 import { formatPlayerName } from "../utils/formatCards.js";
 
 const BOT_USERNAME = (process.env["BOT_USERNAME"] ?? "pokerbot").replace(/^@/, "");
-const OWNER_ID = Number(process.env["OWNER_ID"] ?? "0");
+
+function getOwnerId(): number {
+  const fromOwner = process.env["OWNER_ID"];
+  if (fromOwner) return Number(fromOwner);
+  const fromOwnerIds = process.env["BOT_OWNER_IDS"]?.split(",")[0]?.trim();
+  return fromOwnerIds ? Number(fromOwnerIds) : 0;
+}
 
 function isOwner(telegramId: number) {
-  return telegramId === OWNER_ID;
+  return telegramId === getOwnerId();
 }
 
 export async function handleStart(ctx: BotContext) {
@@ -135,7 +141,7 @@ export async function handleHelp(ctx: BotContext) {
     `• 💣 BOMB Four of a Kind - 4 kartu angka sama\n` +
     `• 💣 BOMB Straight Flush - 5+ berurutan suit sama\n\n` +
     `💣 *BOMB = Langsung Menang!*\n\n` +
-    `🏆 *Urutan Suit:* ♣ < ♦ < ♥ < ♠`;
+    `🏆 *Urutan Suit:* ♦ Ketupat < ♣ Keriting < ♥ Love < ♠ Sekop`;
 
   await ctx.reply(help, { parse_mode: "Markdown" });
 }
@@ -282,7 +288,7 @@ export async function handlePromosi(ctx: BotContext) {
 export async function handleOwnerCommand(ctx: BotContext) {
   if (ctx.chat?.type !== "private") return;
   const tgUser = ctx.from!;
-  if (tgUser.id !== OWNER_ID) {
+  if (!isOwner(tgUser.id)) {
     return ctx.reply("❌ Kamu bukan owner bot ini!");
   }
 

@@ -3,13 +3,18 @@ import { getPendingBroadcast, clearPendingBroadcast } from "./callbackHandler.js
 import { getAllPrivateChats, getAllGroups } from "../utils/ownerDb.js";
 import { ownerMenuKeyboard } from "../keyboards/navKeyboard.js";
 
-const OWNER_ID = Number(process.env["OWNER_ID"] ?? "0");
+function getOwnerId(): number {
+  const fromOwner = process.env["OWNER_ID"];
+  if (fromOwner) return Number(fromOwner);
+  const fromOwnerIds = process.env["BOT_OWNER_IDS"]?.split(",")[0]?.trim();
+  return fromOwnerIds ? Number(fromOwnerIds) : 0;
+}
 
 export async function handleMessage(ctx: BotContext) {
   if (!ctx.from || !ctx.message) return;
   const telegramId = ctx.from.id;
 
-  if (telegramId === OWNER_ID && getPendingBroadcast(telegramId)) {
+  if (telegramId === getOwnerId() && getPendingBroadcast(telegramId)) {
     const text = ctx.message && "text" in ctx.message ? ctx.message.text : null;
     if (!text) return;
 
@@ -64,7 +69,7 @@ export async function handleMessage(ctx: BotContext) {
 
 export async function handleForwardToGroup(ctx: BotContext, groupId: number) {
   if (!ctx.message) return;
-  if (ctx.from?.id !== OWNER_ID) return;
+  if (ctx.from?.id !== getOwnerId()) return;
 
   await ctx.telegram.forwardMessage(groupId, ctx.message.chat.id, ctx.message.message_id);
 }

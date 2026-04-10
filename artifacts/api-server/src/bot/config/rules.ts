@@ -1,7 +1,7 @@
 export const RULES = {
   SUIT_RANK: {
-    "♣": 1,
-    "♦": 2,
+    "♦": 1,
+    "♣": 2,
     "♥": 3,
     "♠": 4,
   } as Record<string, number>,
