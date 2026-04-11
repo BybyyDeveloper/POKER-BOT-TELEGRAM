@@ -6,6 +6,7 @@ import {
   getUserByTelegramId,
   createRoom,
   getActiveRoomByGroup,
+  getActiveRoomByPlayer,
   getRoomPlayers,
   getRoomById,
   getUserStats,
@@ -13,7 +14,11 @@ import {
   getActiveTournament,
   startTournament,
   endTournament,
+  leaveRoom,
+  forceEndGame,
 } from "../game/gameEngine.js";
+import { comboTypeLabel } from "../game/combos.js";
+import type { ComboType } from "../config/rules.js";
 import { upsertBotPrivateChat, upsertBotGroup, getAllGroups, getAllPrivateChats } from "../utils/ownerDb.js";
 import { mainMenuKeyboard, ownerMenuKeyboard } from "../keyboards/navKeyboard.js";
 import { roomWaitingKeyboard } from "../keyboards/roomKeyboard.js";
@@ -302,4 +307,161 @@ export async function handleOwnerCommand(ctx: BotContext) {
     `⚙️ *Panel Owner Bot*\n\nSelamat datang, Owner! Pilih menu di bawah:`,
     { parse_mode: "Markdown", reply_markup: ownerMenuKeyboard() }
   );
+}
+
+export async function handleLeave(ctx: BotContext) {
+  const tgUser = ctx.from!;
+  const isGroup = ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
+
+  let room = isGroup
+    ? await getActiveRoomByGroup(ctx.chat!.id)
+    : await getActiveRoomByPlayer(tgUser.id);
+
+  if (!room) {
+    return ctx.reply("❌ Kamu tidak sedang ada di room mana pun.");
+  }
+
+  const user = await getUserByTelegramId(tgUser.id);
+  if (!user) return ctx.reply("❌ Kamu belum terdaftar. Ketik /start dulu!");
+
+  const players = await getRoomPlayers(room.id);
+  const inRoom = players.some((p) => p.userId === user.id);
+  if (!inRoom) return ctx.reply("❌ Kamu tidak terdaftar di room ini.");
+
+  const result = await leaveRoom(room.id, tgUser.id);
+  if (!result.success) {
+    return ctx.reply(`❌ ${(result as any).reason}`);
+  }
+
+  const playerName = formatPlayerName(tgUser.username, tgUser.first_name);
+
+  if ((result as any).phase === "waiting") {
+    if ((result as any).hostLeft) {
+      await ctx.reply(`🚪 *${playerName}* (host) keluar. Room #${room.id} dibatalkan.`, { parse_mode: "Markdown" });
+    } else {
+      await ctx.reply(`🚪 *${playerName}* keluar dari room #${room.id}.`, { parse_mode: "Markdown" });
+    }
+    return;
+  }
+
+  if ((result as any).gameEnded) {
+    const winner = (result as any).winner;
+    const winnerName = winner
+      ? formatPlayerName(winner.username, winner.firstName)
+      : "tidak ada";
+    const msg =
+      `🚪 *${playerName}* keluar dari game!\n\n` +
+      (winner
+        ? `🏆 *${winnerName} menang* karena pemain lain keluar!`
+        : `❌ Game dibatalkan, semua pemain keluar.`);
+    await ctx.reply(msg, { parse_mode: "Markdown" });
+
+    const { bot } = await import("../bot.js");
+    await bot.telegram.sendMessage(room.groupId, msg, { parse_mode: "Markdown" }).catch(() => {});
+    return;
+  }
+
+  const msg = `🚪 *${playerName}* keluar dari game #${room.id}. Game berlanjut!`;
+  await ctx.reply(msg, { parse_mode: "Markdown" });
+  const { bot } = await import("../bot.js");
+  await bot.telegram.sendMessage(room.groupId, msg, { parse_mode: "Markdown" }).catch(() => {});
+}
+
+export async function handleEndGame(ctx: BotContext) {
+  const tgUser = ctx.from!;
+  const isGroup = ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
+
+  const room = isGroup
+    ? await getActiveRoomByGroup(ctx.chat!.id)
+    : await getActiveRoomByPlayer(tgUser.id);
+
+  if (!room) {
+    return ctx.reply("❌ Tidak ada game aktif yang bisa diakhiri.");
+  }
+
+  const result = await forceEndGame(room.id, tgUser.id);
+  if (!result.success) {
+    return ctx.reply(`❌ ${(result as any).reason}`);
+  }
+
+  const { bot } = await import("../bot.js");
+  const winner = (result as any).winner;
+
+  const msg = winner
+    ? `🏁 *Game #${room.id} diakhiri oleh host!*\n\n🏆 Pemenang (kartu paling sedikit): *${formatPlayerName(winner.username, winner.firstName)}*`
+    : `🏁 *Game #${room.id} dibatalkan oleh host.*`;
+
+  await ctx.reply(msg, { parse_mode: "Markdown" });
+  if (!isGroup) {
+    await bot.telegram.sendMessage(room.groupId, msg, { parse_mode: "Markdown" }).catch(() => {});
+  }
+
+  const allPlayers = await getRoomPlayers(room.id);
+  for (const p of allPlayers) {
+    if (p.telegramId !== tgUser.id) {
+      await bot.telegram.sendMessage(p.telegramId, msg, { parse_mode: "Markdown" }).catch(() => {});
+    }
+  }
+}
+
+export async function handleRoomStatus(ctx: BotContext) {
+  const tgUser = ctx.from!;
+  const isGroup = ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
+
+  const room = isGroup
+    ? await getActiveRoomByGroup(ctx.chat!.id)
+    : await getActiveRoomByPlayer(tgUser.id);
+
+  if (!room) {
+    return ctx.reply(
+      isGroup
+        ? "❌ Tidak ada room aktif di grup ini."
+        : "❌ Kamu tidak sedang ada di room mana pun."
+    );
+  }
+
+  const players = await getRoomPlayers(room.id);
+  const current = players[room.currentTurnIndex];
+
+  const statusEmoji =
+    room.status === "started" ? "🟢" : room.status === "waiting" ? "🟡" : "🔴";
+  const statusLabel =
+    room.status === "started" ? "Sedang Bermain" : room.status === "waiting" ? "Menunggu" : "Selesai";
+
+  let msg = `🎴 *Room #${room.id}*\n`;
+  msg += `Grup: ${room.groupTitle}\n`;
+  msg += `Status: ${statusEmoji} ${statusLabel}\n\n`;
+  msg += `*👥 Pemain:*\n`;
+
+  for (const p of players) {
+    const isCurrent = room.status === "started" && current?.userId === p.userId;
+    const isActive = p.isActive;
+    const icon = isCurrent ? "🎯" : isActive ? "▪️" : "❌";
+    const name = formatPlayerName(p.username, p.firstName);
+    msg += `${icon} ${name}`;
+    if (room.status === "started") {
+      msg += ` — ${p.remainingCards} kartu`;
+    }
+    if (!isActive) msg += ` _(keluar)_`;
+    msg += `\n`;
+  }
+
+  if (room.status === "started") {
+    if (room.lastPlayedCards && (room.lastPlayedCards as string[]).length > 0) {
+      const lastCards = room.lastPlayedCards as string[];
+      msg += `\n📋 *Kartu di Meja:*\n`;
+      msg += `${lastCards.map((c) => `\`${c}\``).join(" ")}`;
+      if (room.lastPlayedCombo) {
+        msg += ` _(${comboTypeLabel(room.lastPlayedCombo as ComboType)})_`;
+      }
+    } else {
+      msg += `\n📋 *Meja:* _Kosong — ronde baru_`;
+    }
+
+    if (current) {
+      msg += `\n\n🎯 *Giliran:* ${formatPlayerName(current.username, current.firstName)}`;
+    }
+  }
+
+  await ctx.reply(msg, { parse_mode: "Markdown" });
 }

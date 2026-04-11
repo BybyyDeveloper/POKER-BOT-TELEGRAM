@@ -407,6 +407,106 @@ export async function cancelRoom(roomId: number) {
   await db.update(roomsTable).set({ status: "cancelled" }).where(eq(roomsTable.id, roomId));
 }
 
+export async function getActiveRoomByPlayer(telegramId: number) {
+  const user = await getUserByTelegramId(telegramId);
+  if (!user) return null;
+  const rows = await db
+    .select({ room: roomsTable })
+    .from(roomPlayersTable)
+    .innerJoin(roomsTable, eq(roomPlayersTable.roomId, roomsTable.id))
+    .where(
+      and(
+        eq(roomPlayersTable.userId, user.id),
+        inArray(roomsTable.status, ["waiting", "started"])
+      )
+    )
+    .limit(1);
+  return rows[0]?.room ?? null;
+}
+
+export async function leaveRoom(roomId: number, telegramId: number) {
+  const user = await getUserByTelegramId(telegramId);
+  if (!user) return { success: false, reason: "User tidak ditemukan" };
+
+  const room = await getRoomById(roomId);
+  if (!room) return { success: false, reason: "Room tidak ditemukan" };
+  if (room.status === "finished" || room.status === "cancelled") {
+    return { success: false, reason: "Game sudah selesai" };
+  }
+
+  const players = await getRoomPlayers(roomId);
+  const player = players.find((p) => p.userId === user.id);
+  if (!player) return { success: false, reason: "Kamu tidak ada di room ini" };
+
+  if (room.status === "waiting") {
+    await db
+      .delete(roomPlayersTable)
+      .where(and(eq(roomPlayersTable.roomId, roomId), eq(roomPlayersTable.userId, user.id)));
+    if (room.hostId === user.id) {
+      await cancelRoom(roomId);
+      return { success: true, phase: "waiting", hostLeft: true };
+    }
+    return { success: true, phase: "waiting", hostLeft: false };
+  }
+
+  await db
+    .update(roomPlayersTable)
+    .set({ isActive: false })
+    .where(and(eq(roomPlayersTable.roomId, roomId), eq(roomPlayersTable.userId, user.id)));
+
+  const updatedPlayers = await getRoomPlayers(roomId);
+  const remaining = updatedPlayers.filter((p) => p.isActive);
+
+  if (remaining.length <= 1) {
+    const winner = remaining[0];
+    if (winner) {
+      await endGame(roomId, winner.userId, "forfeit");
+      return { success: true, phase: "started", gameEnded: true, winner };
+    }
+    await cancelRoom(roomId);
+    return { success: true, phase: "started", gameEnded: true, winner: null };
+  }
+
+  if (players[room.currentTurnIndex]?.userId === user.id) {
+    const nextIndex = getNextActiveIndex(updatedPlayers, room.currentTurnIndex);
+    await db.update(roomsTable).set({ currentTurnIndex: nextIndex }).where(eq(roomsTable.id, roomId));
+  }
+
+  return { success: true, phase: "started", gameEnded: false };
+}
+
+export async function forceEndGame(roomId: number, telegramId: number) {
+  const user = await getUserByTelegramId(telegramId);
+  if (!user) return { success: false, reason: "User tidak ditemukan" };
+
+  const room = await getRoomById(roomId);
+  if (!room) return { success: false, reason: "Room tidak ditemukan" };
+  if (room.status !== "waiting" && room.status !== "started") {
+    return { success: false, reason: "Tidak ada game aktif untuk diakhiri" };
+  }
+
+  if (room.hostId !== user.id) {
+    return { success: false, reason: "Hanya host yang bisa mengakhiri game" };
+  }
+
+  if (room.status === "waiting") {
+    await cancelRoom(roomId);
+    return { success: true, cancelled: true, winner: null };
+  }
+
+  const players = await getRoomPlayers(roomId);
+  const activePlayers = players.filter((p) => p.isActive);
+  const winner = [...activePlayers].sort((a, b) => a.remainingCards - b.remainingCards)[0];
+
+  if (winner) {
+    await endGame(roomId, winner.userId, "forced");
+    return { success: true, cancelled: false, winner };
+  }
+
+  await cancelRoom(roomId);
+  return { success: true, cancelled: true, winner: null };
+}
+
 async function endGame(roomId: number, winnerId: number, reason: string) {
   await db.update(roomsTable).set({ status: "finished" }).where(eq(roomsTable.id, roomId));
 

@@ -1,5 +1,5 @@
 import { Telegraf, type Context } from "telegraf";
-import { handleStart, handlePokerCommand, handleHelp, handleStats, handleOwnerCommand, handleLeaderboard, handleTournament, handlePromosi } from "./handlers/commandHandler.js";
+import { handleStart, handlePokerCommand, handleHelp, handleStats, handleOwnerCommand, handleLeaderboard, handleTournament, handlePromosi, handleLeave, handleEndGame, handleRoomStatus } from "./handlers/commandHandler.js";
 import { handleCallback } from "./handlers/callbackHandler.js";
 import { handleMessage } from "./handlers/messageHandler.js";
 import { upsertBotGroup } from "./utils/ownerDb.js";
@@ -27,6 +27,9 @@ bot.command("leaderboard", handleLeaderboard);
 bot.command("tournament", handleTournament);
 bot.command("promosi", handlePromosi);
 bot.command("owner", handleOwnerCommand);
+bot.command("leave", handleLeave);
+bot.command("endgame", handleEndGame);
+bot.command("room", handleRoomStatus);
 bot.command("broadcast", async (ctx) => {
   if (ctx.chat?.type !== "private") return;
   if (ctx.from?.id !== Number(process.env["OWNER_ID"] ?? "0")) {
