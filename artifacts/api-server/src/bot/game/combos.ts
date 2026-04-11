@@ -32,7 +32,7 @@ export function detectCombo(cardCodes: string[]): ComboResult {
     if (sameSuit3) {
       const rv3 = cards.map((c) => RULES.CARD_RANK[c.rank]).sort((a, b) => a - b);
       if (rv3[1] === rv3[0] + 1 && rv3[2] === rv3[1] + 1) {
-        return { type: COMBO_TYPES.BOMB_STRAIGHT_FLUSH, valid: true, cards, highCard: cards[cards.length - 1] };
+        return { type: COMBO_TYPES.SERI, valid: true, cards, highCard: cards[cards.length - 1] };
       }
     }
     if (cards.every((c) => c.rank === cards[0].rank)) {
@@ -46,7 +46,7 @@ export function detectCombo(cardCodes: string[]): ComboResult {
     if (sameSuit4) {
       const rv4 = cards.map((c) => RULES.CARD_RANK[c.rank]).sort((a, b) => a - b);
       if (rv4.every((v, i) => i === 0 || v === rv4[i - 1] + 1)) {
-        return { type: COMBO_TYPES.BOMB_STRAIGHT_FLUSH, valid: true, cards, highCard: cards[cards.length - 1] };
+        return { type: COMBO_TYPES.SERI, valid: true, cards, highCard: cards[cards.length - 1] };
       }
     }
     if (cards.every((c) => c.rank === cards[0].rank)) {
@@ -157,6 +157,12 @@ export function compareCombos(newPlay: ComboResult, lastPlay: ComboResult): bool
 
   if (!newPlay.highCard || !lastPlay.highCard) return false;
 
+  if (newPlay.type === COMBO_TYPES.SERI && lastPlay.type === COMBO_TYPES.SERI) {
+    if (newPlay.cards.length !== lastPlay.cards.length) {
+      return newPlay.cards.length > lastPlay.cards.length;
+    }
+  }
+
   const newRank = RULES.CARD_RANK[newPlay.highCard.rank];
   const lastRank = RULES.CARD_RANK[lastPlay.highCard.rank];
 
@@ -171,10 +177,11 @@ export function comboTypeLabel(type: ComboType | null): string {
     [COMBO_TYPES.SINGLE]: "Single",
     [COMBO_TYPES.PAIR]: "Pair",
     [COMBO_TYPES.TRIPLE]: "Triple",
+    [COMBO_TYPES.SERI]: "Seri (Berurutan Suit Sama)",
     [COMBO_TYPES.FULL_HOUSE]: "Full House (Triple + Pair)",
     [COMBO_TYPES.STRAIGHT_PAIR]: "Straight Pair (3 Berurutan + Pair)",
     [COMBO_TYPES.BOMB_FOUR_KIND]: "💣 BOMB (Four of a Kind)",
-    [COMBO_TYPES.BOMB_STRAIGHT_FLUSH]: "💣 BOMB (Straight Flush)",
+    [COMBO_TYPES.BOMB_STRAIGHT_FLUSH]: "💣 BOMB (Straight Flush 5+)",
   };
   return labels[type] ?? "Tidak Valid";
 }

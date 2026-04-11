@@ -138,8 +138,9 @@ export async function handleHelp(ctx: BotContext) {
     `• Triple - 3 kartu sama\n` +
     `• Full House - Triple + Pair (5 kartu)\n` +
     `• Straight Pair - 3 berurutan suit sama + Pair (5 kartu)\n` +
-    `• 💣 BOMB Four of a Kind - 4 kartu angka sama\n` +
-    `• 💣 BOMB Straight Flush - 3+ kartu berurutan suit sama (contoh: 4♣5♣6♣)\n\n` +
+    `• Seri - 3 atau 4 kartu berurutan suit sama (contoh: 4♣5♣6♣)\n` +
+    `• 💣 BOMB Four of a Kind - 4 kartu angka sama (contoh: 2♦2♣2♥2♠)\n` +
+    `• 💣 BOMB Straight Flush - 5+ kartu berurutan suit sama (contoh: 3♠4♠5♠6♠7♠)\n\n` +
     `⚠️ *Aturan BOMB:*\n` +
     `• Bomb hanya bisa dimainkan saat ada kartu di meja\n` +
     `• Bomb tidak bisa digunakan untuk membuka ronde baru\n\n` +

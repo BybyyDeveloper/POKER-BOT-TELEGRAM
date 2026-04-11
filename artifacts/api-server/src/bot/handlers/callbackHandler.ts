@@ -386,7 +386,28 @@ async function handlePlayCards(ctx: BotContext, roomId: number, telegramId: numb
 
   const result = await playCards(roomId, telegramId, selected);
   if (!result.success) {
-    return ctx.answerCbQuery(`❌ ${result.reason}`, { show_alert: true });
+    await ctx.answerCbQuery(`❌ ${result.reason}`, { show_alert: true }).catch(() => {});
+
+    const errUser = await getUserByTelegramId(telegramId);
+    const errRoom = await getRoomById(roomId);
+    if (errUser && errRoom) {
+      const errHand = await getPlayerHand(roomId, errUser.id);
+      const errCombo = detectCombo(selected);
+      const errKeyboard = buildHandKeyboard(errHand, selected, roomId, errRoom.groupId, true);
+      const lastCards = errRoom.lastPlayedCards as string[] | null;
+
+      let errMsg = `🃏 *Kartu kamu* (${errHand.length} kartu)\n${formatHand(errHand)}\n\n`;
+      if (selected.length > 0) {
+        errMsg += `🎯 Dipilih: ${selected.map((c) => `\`${c}\``).join(" ")}\n`;
+        errMsg += `Tipe: ${comboTypeLabel(errCombo.type)}\n\n`;
+      }
+      errMsg += `❌ *${result.reason}*`;
+      if (lastCards && lastCards.length > 0) {
+        errMsg += `\n\n📋 Meja: ${lastCards.map((c) => `\`${c}\``).join(" ")} _(${comboTypeLabel(errRoom.lastPlayedCombo as ComboType)})_`;
+      }
+      await ctx.editMessageText(errMsg, { parse_mode: "Markdown", reply_markup: errKeyboard }).catch(() => {});
+    }
+    return;
   }
 
   cardSelection.set(key, []);

@@ -32,6 +32,7 @@ export const COMBO_TYPES = {
   SINGLE: "single",
   PAIR: "pair",
   TRIPLE: "triple",
+  SERI: "seri",
   FULL_HOUSE: "full_house",
   STRAIGHT_PAIR: "straight_pair",
   BOMB_FOUR_KIND: "bomb_four_kind",
