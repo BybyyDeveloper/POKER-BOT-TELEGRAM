@@ -139,8 +139,12 @@ export async function handleHelp(ctx: BotContext) {
     `• Full House - Triple + Pair (5 kartu)\n` +
     `• Straight Pair - 3 berurutan suit sama + Pair (5 kartu)\n` +
     `• 💣 BOMB Four of a Kind - 4 kartu angka sama\n` +
-    `• 💣 BOMB Straight Flush - 5+ berurutan suit sama\n\n` +
-    `💣 *BOMB = Langsung Menang!*\n\n` +
+    `• 💣 BOMB Straight Flush - 3+ kartu berurutan suit sama (contoh: 4♣5♣6♣)\n\n` +
+    `⚠️ *Aturan BOMB:*\n` +
+    `• Bomb hanya bisa dimainkan saat ada kartu di meja\n` +
+    `• Bomb tidak bisa digunakan untuk membuka ronde baru\n\n` +
+    `🎯 *Giliran Pertama:* Pemain yang punya *3♦ (3 Ketupat)* jalan duluan\n\n` +
+    `🔀 *Reshuffle:* Jika ada pemain yang mendapat 4 kartu 2, deck dikocok ulang otomatis\n\n` +
     `🏆 *Urutan Suit:* ♦ Ketupat < ♣ Keriting < ♥ Love < ♠ Sekop`;
 
   await ctx.reply(help, { parse_mode: "Markdown" });

@@ -28,6 +28,13 @@ export function detectCombo(cardCodes: string[]): ComboResult {
   }
 
   if (n === 3) {
+    const sameSuit3 = cards.every((c) => c.suit === cards[0].suit);
+    if (sameSuit3) {
+      const rv3 = cards.map((c) => RULES.CARD_RANK[c.rank]).sort((a, b) => a - b);
+      if (rv3[1] === rv3[0] + 1 && rv3[2] === rv3[1] + 1) {
+        return { type: COMBO_TYPES.BOMB_STRAIGHT_FLUSH, valid: true, cards, highCard: cards[cards.length - 1] };
+      }
+    }
     if (cards.every((c) => c.rank === cards[0].rank)) {
       return { type: COMBO_TYPES.TRIPLE, valid: true, cards, highCard: cards[2] };
     }
@@ -35,6 +42,13 @@ export function detectCombo(cardCodes: string[]): ComboResult {
   }
 
   if (n === 4) {
+    const sameSuit4 = cards.every((c) => c.suit === cards[0].suit);
+    if (sameSuit4) {
+      const rv4 = cards.map((c) => RULES.CARD_RANK[c.rank]).sort((a, b) => a - b);
+      if (rv4.every((v, i) => i === 0 || v === rv4[i - 1] + 1)) {
+        return { type: COMBO_TYPES.BOMB_STRAIGHT_FLUSH, valid: true, cards, highCard: cards[cards.length - 1] };
+      }
+    }
     if (cards.every((c) => c.rank === cards[0].rank)) {
       return { type: COMBO_TYPES.BOMB_FOUR_KIND, valid: true, cards, highCard: cards[3] };
     }

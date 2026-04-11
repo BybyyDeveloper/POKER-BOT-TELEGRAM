@@ -140,6 +140,21 @@ export async function toggleRoomFixedCardCount(roomId: number, hostTelegramId: n
   return { success: true, fixedCardCount: newVal };
 }
 
+function hasFourTwos(hand: ReturnType<typeof sortCards>): boolean {
+  return hand.filter((c) => c.rank === "2").length === 4;
+}
+
+function findFirstTurnIndex(
+  players: Array<{ userId: number }>,
+  handsMap: Map<number, ReturnType<typeof sortCards>>
+): number {
+  for (let i = 0; i < players.length; i++) {
+    const hand = handsMap.get(players[i].userId) ?? [];
+    if (hand.some((c) => c.rank === "3" && c.suit === "♦")) return i;
+  }
+  return 0;
+}
+
 export async function startGame(roomId: number) {
   const players = await getRoomPlayers(roomId);
   const n = players.length;
@@ -152,12 +167,20 @@ export async function startGame(roomId: number) {
 
   const room = await getRoomById(roomId);
   const fixedCount = room?.fixedCardCount ?? false;
-  const hands = dealCards(n, fixedCount);
+
+  let hands: ReturnType<typeof dealCards>;
+  let attempts = 0;
+  do {
+    hands = dealCards(n, fixedCount);
+    attempts++;
+  } while (attempts < 20 && hands.some((h) => hasFourTwos(sortCards(h))));
+
+  const sortedHands = hands.map((h) => sortCards(h));
+  const handsMap = new Map<number, ReturnType<typeof sortCards>>();
 
   for (let i = 0; i < n; i++) {
-    const playerCards = hands[i];
-    const sorted = sortCards(playerCards);
-    const insertValues = sorted.map((card) => ({
+    handsMap.set(players[i].userId, sortedHands[i]);
+    const insertValues = sortedHands[i].map((card) => ({
       roomId,
       userId: players[i].userId,
       cardCode: card.code,
@@ -166,16 +189,18 @@ export async function startGame(roomId: number) {
 
     await db
       .update(roomPlayersTable)
-      .set({ remainingCards: sorted.length })
+      .set({ remainingCards: sortedHands[i].length })
       .where(eq(roomPlayersTable.id, players[i].id));
   }
 
+  const firstTurnIndex = findFirstTurnIndex(players, handsMap);
+
   await db
     .update(roomsTable)
-    .set({ status: "started", currentTurnIndex: 0 })
+    .set({ status: "started", currentTurnIndex: firstTurnIndex })
     .where(eq(roomsTable.id, roomId));
 
-  return { success: true, hands, players };
+  return { success: true, hands: sortedHands, players, firstTurnIndex, reshuffled: attempts > 1 };
 }
 
 export async function getPlayerHand(roomId: number, userId: number) {
@@ -221,6 +246,10 @@ export async function playCards(
   const newCombo = detectCombo(selectedCardCodes);
   if (!newCombo.valid) {
     return { success: false, reason: "Kombinasi kartu tidak valid" };
+  }
+
+  if (isBomb(newCombo) && !room.lastPlayedCards) {
+    return { success: false, reason: "💣 Bomb hanya bisa dimainkan saat ada kartu di meja, tidak bisa digunakan untuk membuka ronde!" };
   }
 
   if (room.lastPlayedCards && !isBomb(newCombo)) {

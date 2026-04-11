@@ -123,10 +123,25 @@ export async function handleCallback(ctx: BotContext) {
 async function handleJoin(ctx: BotContext, roomId: number, telegramId: number) {
   const user = await getUserByTelegramId(telegramId);
   if (!user || !user.startedBot) {
+    const tgUser = (ctx as any).callbackQuery?.from;
+    const name = tgUser ? formatPlayerName(tgUser.username, tgUser.first_name) : "Pemain ini";
+
     await ctx.answerCbQuery(
-      `❌ Kamu harus /start bot di private chat dulu! Buka: https://t.me/${BOT_USERNAME}?start=room_${roomId}`,
+      `❌ Kamu harus /start bot dulu di private chat sebelum bisa join!`,
       { show_alert: true }
     );
+
+    await ctx.reply(
+      `⚠️ *${name}* belum membuka private chat bot ini!\n\nKlik tombol di bawah untuk memulai bot, lalu kembali ke grup dan tekan ➕ Join lagi.`,
+      {
+        parse_mode: "Markdown",
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: "🤖 Buka & Start Bot", url: `https://t.me/${BOT_USERNAME}?start=room_${roomId}` }],
+          ],
+        },
+      }
+    ).catch(() => {});
     return;
   }
 
@@ -195,14 +210,18 @@ async function handleStartGame(ctx: BotContext, roomId: number, telegramId: numb
   }
 
   const updatedPlayers = await getRoomPlayers(roomId);
-  const currentPlayer = updatedPlayers[0];
+  const firstIdx = (result as any).firstTurnIndex ?? 0;
+  const currentPlayer = updatedPlayers[firstIdx] ?? updatedPlayers[0];
+  const reshuffled = (result as any).reshuffled === true;
 
   const playerOrder = updatedPlayers
     .map((p, i) => `${i + 1}. ${formatPlayerName(p.username, p.firstName)}`)
     .join("\n");
 
+  const reshuffleNote = reshuffled ? `\n\n🔀 _Deck dikocok ulang karena ada pemain dengan 4 kartu 2!_` : "";
+
   await ctx.editMessageText(
-    `🎴 *Game Dimulai!*\n\n${playerOrder}\n\n🎯 Giliran pertama: *${formatPlayerName(currentPlayer.username, currentPlayer.firstName)}*\n\nSemua pemain sudah mendapat 13 kartu di private chat!`,
+    `🎴 *Game Dimulai!*\n\n${playerOrder}\n\n🎯 Giliran pertama: *${formatPlayerName(currentPlayer.username, currentPlayer.firstName)}* _(punya 3♦)_\n\nSemua pemain sudah mendapat kartu di private chat!${reshuffleNote}`,
     {
       parse_mode: "Markdown",
       reply_markup: gameStartedKeyboard(BOT_USERNAME, roomId),
