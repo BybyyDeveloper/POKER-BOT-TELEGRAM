@@ -142,8 +142,8 @@ export async function handleHelp(ctx: BotContext) {
     `• 💣 BOMB Four of a Kind - 4 kartu angka sama (contoh: 2♦2♣2♥2♠)\n` +
     `• 💣 BOMB Straight Flush - 5+ kartu berurutan suit sama (contoh: 3♠4♠5♠6♠7♠)\n\n` +
     `⚠️ *Aturan BOMB:*\n` +
-    `• Bomb hanya bisa dimainkan saat ada kartu di meja\n` +
-    `• Bomb tidak bisa digunakan untuk membuka ronde baru\n\n` +
+    `• Bomb hanya bisa dimainkan saat kartu *Single 2 (poker)* ada di meja\n` +
+    `• Bomb tidak bisa untuk membuka ronde atau mengalahkan kartu lain\n\n` +
     `🎯 *Giliran Pertama:* Pemain yang punya *3♦ (3 Ketupat)* jalan duluan\n\n` +
     `🔀 *Reshuffle:* Jika ada pemain yang mendapat 4 kartu 2, deck dikocok ulang otomatis\n\n` +
     `🏆 *Urutan Suit:* ♦ Ketupat < ♣ Keriting < ♥ Love < ♠ Sekop`;

@@ -248,8 +248,18 @@ export async function playCards(
     return { success: false, reason: "Kombinasi kartu tidak valid" };
   }
 
-  if (isBomb(newCombo) && !room.lastPlayedCards) {
-    return { success: false, reason: "💣 Bomb hanya bisa dimainkan saat ada kartu di meja, tidak bisa digunakan untuk membuka ronde!" };
+  if (isBomb(newCombo)) {
+    const lastCards = room.lastPlayedCards as string[] | null;
+    if (!lastCards || lastCards.length === 0) {
+      return { success: false, reason: "💣 Bomb hanya bisa dimainkan saat kartu Single 2 (poker) ada di meja!" };
+    }
+    const lastComboCheck = detectCombo(lastCards);
+    const isLastSingleTwo =
+      lastComboCheck.type === "single" &&
+      lastComboCheck.highCard?.rank === "2";
+    if (!isLastSingleTwo) {
+      return { success: false, reason: "💣 Bomb hanya bisa dimainkan untuk mengalahkan kartu Single 2 (poker) di meja!" };
+    }
   }
 
   if (room.lastPlayedCards && !isBomb(newCombo)) {
