@@ -144,6 +144,10 @@ function hasFourTwos(hand: ReturnType<typeof sortCards>): boolean {
   return hand.filter((c) => c.rank === "2").length === 4;
 }
 
+function isKartuMurni(hand: ReturnType<typeof sortCards>): boolean {
+  return !hand.some((c) => c.rank === "J" || c.rank === "Q" || c.rank === "K");
+}
+
 function findFirstTurnIndex(
   players: Array<{ userId: number }>,
   handsMap: Map<number, ReturnType<typeof sortCards>>
